@@ -75,7 +75,11 @@ class TodoWidgetRepository(private val context: Context) {
      * Adds a new task. Enforces MAX_TASKS and MAX_TEXT_LENGTH.
      * @return true if added, false if at capacity.
      */
-    suspend fun addTask(glanceId: GlanceId, text: String): Boolean {
+    suspend fun addTask(
+        glanceId: GlanceId,
+        text: String,
+        createdAt: Long = System.currentTimeMillis()
+    ): Boolean {
         val trimmed = text.trim().take(TodoConstraints.MAX_TEXT_LENGTH)
         if (trimmed.isBlank()) return false
         var added = false
@@ -87,7 +91,8 @@ class TodoWidgetRepository(private val context: Context) {
                 currentList + TodoItem(
                     id = UUID.randomUUID().toString(),
                     text = trimmed,
-                    isCompleted = false
+                    isCompleted = false,
+                    createdAt = createdAt
                 )
             }
         }

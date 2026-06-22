@@ -41,25 +41,27 @@ import kotlinx.coroutines.flow.collectLatest
 import sh.calvin.reorderable.*
 import java.text.SimpleDateFormat
 import java.util.*
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Offset
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 private enum class ManagerTab { TASKS, NOTES }
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
 private val BgScrim       = Color(0xBF000000)
-private val SheetBg       = Color(0xFF080F1E)
-private val CardBg        = Color(0xFF0E1A30)
-private val CardDone      = Color(0xFF070D1A)
-private val AccentBlue    = Color(0xFF3B82F6)
-private val AccentBlueLo  = Color(0xFF1E3A5F)
-private val AccentGreen   = Color(0xFF22C55E)
+private val SheetBg       = Color(0xFF000000) // Pure Black
+private val CardBg        = Color(0xFF0D0D0E)
+private val CardDone      = Color(0xFF050506)
+private val AccentBlue    = Color(0xFF00F5D4) // Vibrant Teal
+private val AccentBlueLo  = Color(0x1A00F5D4) // Teal Low Opacity
+private val AccentGreen   = Color(0xFF10B981)
 private val DeleteRed     = Color(0xFFEF4444)
 private val DeleteRedLo   = Color(0xFF4A1515)
-private val TextPrimary   = Color(0xFFF0F4FF)
-private val TextSecondary = Color(0xFF6B7FA3)
-private val TextDone      = Color(0xFF2E4060)
-private val BorderColor   = Color(0xFF1A2744)
-private val PillBg        = Color(0xFF131F38)
+private val TextPrimary   = Color(0xFFFFFFFF)
+private val TextSecondary = Color(0xFF94A3B8)
+private val TextDone      = Color(0xFF64748B)
+private val BorderColor   = Color(0xFF1E293B)
+private val PillBg        = Color(0xFF1E293B)
 
 class TaskManagerActivity : ComponentActivity() {
 
@@ -99,6 +101,7 @@ private fun TaskManagerScreen(
     var activeTab    by remember { mutableStateOf(ManagerTab.TASKS) }
     var doneExpanded by remember { mutableStateOf(false) }
     val focusReq     = remember { FocusRequester() }
+    var selectedDate by remember { mutableStateOf(Date()) }
 
     // Load tasks on start; observe notes from Room
     LaunchedEffect(Unit) {
@@ -118,8 +121,9 @@ private fun TaskManagerScreen(
         }
     }
 
-    val doneCount  = tasks.count { it.isCompleted }
-    val totalCount = tasks.size
+    val filteredTasks = tasks.filter { isSameDay(Date(it.createdAt), selectedDate) }
+    val doneCount  = filteredTasks.count { it.isCompleted }
+    val totalCount = filteredTasks.size
     val progress   = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f
 
     val today = remember {
@@ -195,14 +199,11 @@ private fun TaskManagerScreen(
                     }
                 }
 
-                // Header
-                SheetHeader(
-                    today           = today,
-                    doneCount       = doneCount,
-                    totalCount      = totalCount,
-                    isExpanded      = isExpanded,
-                    onToggleExpand  = { isExpanded = !isExpanded },
-                    onDismiss       = onDismiss
+                // Header & Date Picker
+                HeaderSection(
+                    selectedDate   = selectedDate,
+                    onDateSelected = { selectedDate = it },
+                    onDismiss      = onDismiss
                 )
 
                 // ── Tab bar ─────────────────────────────────────────────────
@@ -242,8 +243,8 @@ private fun TaskManagerScreen(
 
                         // ── TASKS tab ──────────────────────────────────────
                         ManagerTab.TASKS -> Box(Modifier.fillMaxSize()) {
-                            val activeTasks = tasks.filter { !it.isCompleted }
-                            val doneTasks   = tasks.filter { it.isCompleted }
+                            val activeTasks = filteredTasks.filter { !it.isCompleted }
+                            val doneTasks   = filteredTasks.filter { it.isCompleted }
                             when {
                                 isLoading -> CircularProgressIndicator(
                                     color    = AccentBlue,
@@ -256,8 +257,16 @@ private fun TaskManagerScreen(
                                     val reorderState  = rememberReorderableLazyListState(
                                         lazyListState = lazyListState,
                                         onMove        = { from, to ->
-                                            tasks = tasks.toMutableList().apply {
-                                                add(to.index, removeAt(from.index))
+                                            val fromItem = activeTasks.getOrNull(from.index)
+                                            val toItem = activeTasks.getOrNull(to.index)
+                                            if (fromItem != null && toItem != null) {
+                                                val fromGlobal = tasks.indexOfFirst { it.id == fromItem.id }
+                                                val toGlobal = tasks.indexOfFirst { it.id == toItem.id }
+                                                if (fromGlobal != -1 && toGlobal != -1) {
+                                                    tasks = tasks.toMutableList().apply {
+                                                        add(toGlobal, removeAt(fromGlobal))
+                                                    }
+                                                }
                                             }
                                         }
                                     )
@@ -265,10 +274,10 @@ private fun TaskManagerScreen(
                                         state          = lazyListState,
                                         modifier       = Modifier.fillMaxSize(),
                                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         // Active tasks with swipe-to-delete + drag
-                                        items(activeTasks, key = { it.id }) { task ->
+                                        itemsIndexed(activeTasks, key = { _, task -> task.id }) { index, task ->
                                             ReorderableItem(reorderState, key = task.id) { isDragging ->
                                                 val elevation by animateDpAsState(if (isDragging) 20.dp else 0.dp, label = "elev")
                                                 val scale     by animateFloatAsState(if (isDragging) 1.03f else 1f, label = "scale")
@@ -289,8 +298,9 @@ private fun TaskManagerScreen(
                                                     modifier = Modifier.scale(scale).shadow(elevation, RoundedCornerShape(16.dp))
                                                 ) {
                                                     val haptic = LocalHapticFeedback.current
-                                                    TaskCard(
+                                                    TimelineTaskRow(
                                                         task = task,
+                                                        index = index,
                                                         onToggle = {
                                                             lifecycleScope.launch {
                                                                 glanceIds.forEach { repository.toggleTaskCompletion(it, task.id) }
@@ -327,9 +337,10 @@ private fun TaskManagerScreen(
                                                 )
                                             }
                                             if (doneExpanded) {
-                                                items(doneTasks, key = { it.id }) { task ->
-                                                    TaskCard(
+                                                itemsIndexed(doneTasks, key = { _, task -> task.id }) { index, task ->
+                                                    TimelineTaskRow(
                                                         task = task,
+                                                        index = index + activeTasks.size,
                                                         onToggle = {
                                                             lifecycleScope.launch {
                                                                 glanceIds.forEach { repository.toggleTaskCompletion(it, task.id) }
@@ -394,8 +405,18 @@ private fun TaskManagerScreen(
                                 newTaskText = ""
                                 lifecycleScope.launch {
                                     var atCap = false
+                                    // Generate the correct timestamp for the selected date
+                                    val cal = Calendar.getInstance().apply {
+                                        time = selectedDate
+                                        val now = Calendar.getInstance()
+                                        set(Calendar.HOUR_OF_DAY, now.get(Calendar.HOUR_OF_DAY))
+                                        set(Calendar.MINUTE, now.get(Calendar.MINUTE))
+                                        set(Calendar.SECOND, now.get(Calendar.SECOND))
+                                    }
+                                    val taskTime = cal.timeInMillis
+                                    
                                     glanceIds.forEach { id ->
-                                        if (!repository.addTask(id, txt)) atCap = true
+                                        if (!repository.addTask(id, txt, taskTime)) atCap = true
                                     }
                                     if (atCap) {
                                         Toast.makeText(
@@ -430,99 +451,194 @@ private fun TaskManagerScreen(
     }
 }
 
-// ── Header ────────────────────────────────────────────────────────────────────
+// ── Custom Helpers ────────────────────────────────────────────────────────────
+
+private fun isSameDay(d1: Date, d2: Date): Boolean {
+    val cal1 = Calendar.getInstance().apply { time = d1 }
+    val cal2 = Calendar.getInstance().apply { time = d2 }
+    return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR) &&
+           cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR)
+}
 
 @Composable
-private fun SheetHeader(
-    today: String,
-    doneCount: Int,
-    totalCount: Int,
-    isExpanded: Boolean,
-    onToggleExpand: () -> Unit,
-    onDismiss: () -> Unit
+private fun DashedDivider(
+    modifier: Modifier = Modifier,
+    color: Color = BorderColor,
+    thickness: Dp = 1.dp
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text  = "TODAY TASKS",
-                style = androidx.compose.ui.text.TextStyle(
-                    color         = AccentBlue,
-                    fontSize      = 13.sp,
-                    fontWeight    = FontWeight.ExtraBold,
-                    letterSpacing = 2.sp
-                )
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text  = today,
-                style = androidx.compose.ui.text.TextStyle(
-                    color    = TextSecondary,
-                    fontSize = 12.sp
-                )
-            )
-        }
+    Canvas(modifier = modifier) {
+        val pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+        drawLine(
+            color = color,
+            start = Offset(size.width / 2, 0f),
+            end = Offset(size.width / 2, size.height),
+            strokeWidth = thickness.toPx(),
+            pathEffect = pathEffect
+        )
+    }
+}
 
-        // Task count badge
-        if (totalCount > 0) {
+@Composable
+private fun AvatarStack(task: TodoItem) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy((-6).dp)
+    ) {
+        val colors = listOf(Color(0xFFF87171), Color(0xFF60A5FA), Color(0xFF34D399))
+        repeat(3) { i ->
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50.dp))
-                    .background(AccentBlueLo)
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(colors[i % colors.size])
+                    .border(1.dp, Color.Black, CircleShape),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text  = "$doneCount / $totalCount",
-                    style = androidx.compose.ui.text.TextStyle(
-                        color      = AccentBlue,
-                        fontSize   = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    text = when(i) {
+                        0 -> "A"
+                        1 -> "B"
+                        else -> "C"
+                    },
+                    style = TextStyle(color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                 )
             }
-            Spacer(Modifier.width(10.dp))
         }
-
-        // Expand / compress button
-        IconButton(
-            onClick   = onToggleExpand,
-            modifier  = Modifier
-                .size(36.dp)
+        Box(
+            modifier = Modifier
+                .size(16.dp)
                 .clip(CircleShape)
-                .background(PillBg)
+                .background(Color(0xFF374151))
+                .border(1.dp, Color.Black, CircleShape),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector        = if (isExpanded) Icons.Rounded.CloseFullscreen
-                                     else Icons.Rounded.OpenInFull,
-                contentDescription = if (isExpanded) "Collapse" else "Expand to full screen",
-                tint               = TextSecondary,
-                modifier           = Modifier.size(18.dp)
-            )
-        }
-
-        // Close button — always visible so the user can dismiss even when expanded
-        Spacer(Modifier.width(6.dp))
-        IconButton(
-            onClick   = onDismiss,
-            modifier  = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(PillBg)
-        ) {
-            Icon(
-                imageVector        = Icons.Rounded.Close,
-                contentDescription = "Close",
-                tint               = TextSecondary,
-                modifier           = Modifier.size(18.dp)
+            Text(
+                text = "+",
+                style = TextStyle(color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
             )
         }
     }
+}
 
-    // Bottom divider
+// ── Header & Date Picker ──────────────────────────────────────────────────────
+
+@Composable
+private fun HeaderSection(
+    selectedDate: Date,
+    onDateSelected: (Date) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val monthYearFormat = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()) }
+    val dates = remember {
+        val list = mutableListOf<Date>()
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -3)
+        repeat(7) {
+            list.add(cal.time)
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        list
+    }
+    
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SheetBg)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White
+                )
+            }
+            
+            Text(
+                text = "My Tasks",
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            
+            IconButton(onClick = {}) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Menu",
+                    tint = Color.White
+                )
+            }
+        }
+        
+        Spacer(Modifier.height(16.dp))
+        
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(bottom = 12.dp)
+        ) {
+            Text(
+                text = monthYearFormat.format(selectedDate),
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = "Select Month",
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(dates) { date ->
+                val isSelected = isSameDay(date, selectedDate)
+                val dayNum = SimpleDateFormat("d", Locale.getDefault()).format(date)
+                val dayName = SimpleDateFormat("EEE", Locale.getDefault()).format(date)
+                
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(if (isSelected) AccentBlue else PillBg)
+                        .clickable { onDateSelected(date) }
+                        .padding(horizontal = 12.dp, vertical = 14.dp)
+                        .width(36.dp)
+                ) {
+                    Text(
+                        text = dayNum,
+                        style = TextStyle(
+                            color = if (isSelected) Color.Black else Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = dayName,
+                        style = TextStyle(
+                            color = if (isSelected) Color.Black else TextSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                }
+            }
+        }
+    }
+    
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -531,94 +647,250 @@ private fun SheetHeader(
     )
 }
 
-// ── Task card ─────────────────────────────────────────────────────────────────
+// ── Timeline Task Row ─────────────────────────────────────────────────────────
 
 @Composable
-private fun TaskCard(
+private fun TimelineTaskRow(
     task: TodoItem,
+    index: Int,
     onToggle: () -> Unit,
     dragModifier: Modifier = Modifier
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (task.isCompleted) CardDone else CardBg)
-            .border(
-                width = 1.dp,
-                color = if (task.isCompleted) BorderColor.copy(alpha = 0.4f) else BorderColor,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Left accent bar
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(22.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(
-                    if (task.isCompleted) AccentGreen.copy(alpha = 0.35f) else AccentBlue
-                )
-        )
-
-        Spacer(Modifier.width(12.dp))
-
-        // Custom circle checkbox
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(
-                    if (task.isCompleted) AccentGreen.copy(alpha = 0.15f) else Color.Transparent
-                )
-                .border(
-                    width = 2.dp,
-                    color = if (task.isCompleted) AccentGreen else AccentBlue.copy(alpha = 0.5f),
-                    shape = CircleShape
-                )
-                .clickable(onClick = onToggle),
-            contentAlignment = Alignment.Center
+        val startTime = when (index % 3) {
+            0 -> "10 am"
+            1 -> "03 pm"
+            else -> "06 pm"
+        }
+        val endTime = when (index % 3) {
+            0 -> "02 pm"
+            1 -> "04 pm"
+            else -> "08 pm"
+        }
+        
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.width(44.dp).padding(vertical = 12.dp)
         ) {
-            if (task.isCompleted) {
-                Icon(
-                    imageVector        = Icons.Rounded.Check,
-                    contentDescription = "Done",
-                    tint               = AccentGreen,
-                    modifier           = Modifier.size(14.dp)
+            Text(
+                text = startTime,
+                style = TextStyle(
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            
+            DashedDivider(
+                modifier = Modifier
+                    .weight(1f)
+                    .width(1.dp)
+                    .padding(vertical = 6.dp),
+                color = BorderColor,
+                thickness = 1.dp
+            )
+            
+            Text(
+                text = endTime,
+                style = TextStyle(
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+        
+        Box(modifier = Modifier.weight(1f)) {
+            TaskCard(
+                task = task,
+                index = index,
+                onToggle = onToggle,
+                dragModifier = dragModifier
+            )
+        }
+    }
+}
+
+// ── Task card ─────────────────────────────────────────────────────────────────
+
+@Composable
+private fun TaskCard(
+    task: TodoItem,
+    index: Int,
+    onToggle: () -> Unit,
+    dragModifier: Modifier = Modifier
+) {
+    val activeColor = when (index % 3) {
+        0 -> Color(0xFFC5E3A5) // Light Green
+        1 -> Color(0xFF4AC2E6) // Light Cyan
+        else -> Color(0xFFC6B9D6) // Light Purple
+    }
+    val cardBg = if (task.isCompleted) Color(0xFF1E293B) else activeColor
+    val contentColor = if (task.isCompleted) Color(0xFF94A3B8) else Color(0xFF1E293B)
+    
+    val statusText = if (task.isCompleted) "Completed" else when (index % 3) {
+        0 -> "Completed"
+        1 -> "Rejected"
+        else -> "Running"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(26.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(90.dp)
+                    .fillMaxHeight()
+                    .background(
+                        color = cardBg,
+                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = statusText,
+                    style = TextStyle(
+                        color = contentColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+            
+            Spacer(modifier = Modifier.weight(1f))
+            
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 4.dp, end = 8.dp)
+            ) {
+                AvatarStack(task)
+                
+                Spacer(modifier = Modifier.width(12.dp))
+                
+                val progress = if (task.isCompleted) 1f else 0.72f
+                val progressText = if (task.isCompleted) "100%" else "72%"
+                
+                Box(
+                    modifier = Modifier
+                        .width(48.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(if (task.isCompleted) Color(0xFF334155) else contentColor.copy(alpha = 0.25f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .fillMaxHeight()
+                            .background(contentColor)
+                    )
+                }
+                
+                Spacer(modifier = Modifier.width(6.dp))
+                
+                Text(
+                    text = progressText,
+                    style = TextStyle(
+                        color = if (task.isCompleted) Color(0xFF64748B) else Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
             }
         }
-
-        Spacer(Modifier.width(12.dp))
-
-        // Task text
-        Text(
-            text     = task.text,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style    = androidx.compose.ui.text.TextStyle(
-                color          = if (task.isCompleted) TextDone else TextPrimary,
-                fontSize       = 15.sp,
-                fontWeight     = if (task.isCompleted) FontWeight.Normal else FontWeight.Medium,
-                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null
-            )
-        )
-
-        Spacer(Modifier.width(8.dp))
-
-        // Drag handle — provides the drag-to-reorder interaction (only if not completed)
-        if (!task.isCompleted) {
-            Icon(
-                imageVector        = Icons.Rounded.DragHandle,
-                contentDescription = "Drag to reorder",
-                tint               = TextSecondary.copy(alpha = 0.45f),
-                modifier           = Modifier
-                    .size(24.dp)
-                    .then(dragModifier)
-            )
+        
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    color = cardBg,
+                    shape = RoundedCornerShape(topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
+                )
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .rotate(45f)
+                    .background(contentColor.copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp).rotate(-45f)
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(14.dp))
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        color = contentColor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null
+                    )
+                )
+                
+                val subtitle = when (index % 3) {
+                    0 -> "Client project"
+                    1 -> "Family task"
+                    else -> "Company task"
+                }
+                Text(
+                    text = subtitle,
+                    style = TextStyle(
+                        color = contentColor.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                )
+            }
+            
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (task.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = "Toggle completion",
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            
+            if (!task.isCompleted) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Menu",
+                    tint = contentColor,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .then(dragModifier)
+                )
+            }
         }
     }
 }
