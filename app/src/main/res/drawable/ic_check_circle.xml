@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Filled blue circle -->
+    <path
+        android:fillColor="#FF3B82F6"
+        android:pathData="M12,2C6.477,2 2,6.477 2,12s4.477,10 10,10 10,-4.477 10,-10S17.523,2 12,2z" />
+    <!-- White checkmark -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.5,16.17L5.33,12l-1.42,1.41L9.5,19 20,8.41 18.59,7l-9.09,9.17z" />
+</vector>

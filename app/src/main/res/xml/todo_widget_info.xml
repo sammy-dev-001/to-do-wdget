@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Widget provider metadata.
+    - targetCellWidth/Height: Android 12+ grid-cell sizing.
+    - minWidth/Height:        Fallback for pre-12 devices.
+    - previewLayout:          Android 12+ widget picker live preview.
+    - previewImage:           Fallback preview for pre-12 widget picker.
+    - description:            Shown in the Android 12+ widget picker.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="200dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="3"
+    android:maxResizeWidth="500dp"
+    android:maxResizeHeight="800dp"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewLayout="@layout/widget_preview"
+    android:description="@string/widget_description"
+    android:resizeMode="horizontal|vertical"
+    android:widgetFeatures="reconfigurable"
+    android:widgetCategory="home_screen" />

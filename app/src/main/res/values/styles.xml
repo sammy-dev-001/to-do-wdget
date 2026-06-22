@@ -1,0 +1,15 @@
+<resources>
+    <!--
+        Custom translucent theme for AddTaskActivity.
+        Replaces the deprecated @android:style/Theme.Translucent.NoTitleBar.
+        windowBackground = transparent so the home screen shows through;
+        windowIsTranslucent = true keeps the activity stack rendered behind it.
+    -->
+    <style name="Theme.TodoWidget.Translucent" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

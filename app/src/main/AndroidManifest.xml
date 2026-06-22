@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sammydev.todowidget">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+
+        <!-- ── Launcher ───────────────────────────────────────────────────── -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- ── Task overlay (legacy — can be removed once fully superseded) ─ -->
+        <activity
+            android:name=".AddTaskActivity"
+            android:exported="true"
+            android:theme="@style/Theme.TodoWidget.Translucent"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+
+        <!-- ── Premium task + notes manager overlay ─────────────────────── -->
+        <activity
+            android:name=".TaskManagerActivity"
+            android:exported="true"
+            android:theme="@style/Theme.TodoWidget.Translucent"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- ── Full-screen note editor ──────────────────────────────────── -->
+        <!--
+            Uses the translucent theme so it can slide over the home screen
+            scrim consistently with TaskManagerActivity.
+        -->
+        <activity
+            android:name=".NoteEditorActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- ── Task widget receiver ──────────────────────────────────────── -->
+        <receiver
+            android:name=".widget.TodoWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/todo_widget_info" />
+        </receiver>
+
+        <!-- ── Notes (sticky) widget receiver ───────────────────────────── -->
+        <receiver
+            android:name=".widget.NoteWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/note_widget_info" />
+        </receiver>
+
+    </application>
+
+</manifest>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">WidgIt</string>
+    <string name="widget_description">A premium task list widget for your home screen.</string>
+    <string name="note_widget_description">Pin a note to your home screen as a sticky note.</string>
+</resources>
