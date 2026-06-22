@@ -44,6 +44,7 @@ import java.util.*
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 private enum class ManagerTab { TASKS, NOTES }
@@ -126,10 +127,6 @@ private fun TaskManagerScreen(
     val doneCount  = filteredTasks.count { it.isCompleted }
     val totalCount = filteredTasks.size
     val progress   = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f
-
-    val today = remember {
-        SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date()).uppercase(Locale.getDefault())
-    }
 
     // Animate sheet height between compact (88%) and expanded (100%)
     val sheetFraction by animateFloatAsState(
@@ -480,7 +477,7 @@ private fun DashedDivider(
 }
 
 @Composable
-private fun AvatarStack(task: TodoItem) {
+private fun AvatarStack() {
     Row(
         horizontalArrangement = Arrangement.spacedBy((-6).dp)
     ) {
@@ -553,7 +550,7 @@ private fun HeaderSection(
         ) {
             IconButton(onClick = onDismiss) {
                 Icon(
-                    imageVector = Icons.Rounded.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
                     tint = Color.White
                 )
@@ -776,7 +773,7 @@ private fun TaskCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(bottom = 4.dp, end = 8.dp)
             ) {
-                AvatarStack(task)
+                AvatarStack()
                 
                 Spacer(modifier = Modifier.width(12.dp))
                 

@@ -107,11 +107,8 @@ class TodoAppWidget : GlanceAppWidget() {
                 // ── Header ──────────────────────────────────────────────────
                 Header(
                     context       = context,
-                    totalCount    = totalCount,
-                    doneCount     = doneCount,
                     hasCompleted  = hasCompleted,
-                    titleSize     = titleSize,
-                    subtitleSize  = subtitleSize
+                    titleSize     = titleSize
                 )
 
                 // ── Thin divider ─────────────────────────────────────────────
@@ -138,8 +135,7 @@ class TodoAppWidget : GlanceAppWidget() {
                             items(todoList) { item ->
                                 TodoItemRow(
                                     item = item, 
-                                    itemSize = itemSize,
-                                    subtitleSize = subtitleSize
+                                    itemSize = itemSize
                                 )
                                 // Row separator
                                 Box(
@@ -209,11 +205,8 @@ class TodoAppWidget : GlanceAppWidget() {
 @Composable
 private fun Header(
     context: Context,
-    totalCount: Int,
-    doneCount: Int,
     hasCompleted: Boolean,
-    titleSize: androidx.compose.ui.unit.TextUnit,
-    subtitleSize: androidx.compose.ui.unit.TextUnit
+    titleSize: androidx.compose.ui.unit.TextUnit
 ) {
     Row(
         modifier = GlanceModifier
@@ -317,8 +310,7 @@ private fun EmptyState(
 @Composable
 fun TodoItemRow(
     item: TodoItem,
-    itemSize: androidx.compose.ui.unit.TextUnit,
-    subtitleSize: androidx.compose.ui.unit.TextUnit
+    itemSize: androidx.compose.ui.unit.TextUnit
 ) {
     Row(
         modifier = GlanceModifier
