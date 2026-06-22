@@ -1,6 +1,6 @@
 # To-Do Widget
 
-A simple, elegant Android To-Do Widget application. This app allows users to manage tasks directly from their home screen and within the app itself. 
+A simple, elegant Android To-Do Widget application that reduces friction in managing tasks. This app allows users to manage tasks directly from their home screen and within the app itself. 
 
 ## Features
 * **Add Tasks**: Easily add new tasks to your to-do list.
