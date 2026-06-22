@@ -43,6 +43,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextStyle
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 private enum class ManagerTab { TASKS, NOTES }
