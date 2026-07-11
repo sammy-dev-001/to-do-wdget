@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [NoteItem::class],
     version  = 1,
-    exportSchema = true
+    exportSchema = false
 )
 abstract class NoteDatabase : RoomDatabase() {
 
@@ -35,7 +35,6 @@ abstract class NoteDatabase : RoomDatabase() {
                     NoteDatabase::class.java,
                     "notes.db"
                 )
-                .fallbackToDestructiveMigration()
                 .build()
                 .also { INSTANCE = it }
             }

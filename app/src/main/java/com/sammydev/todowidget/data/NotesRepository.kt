@@ -1,7 +1,11 @@
 package com.sammydev.todowidget.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 /**
  * Repository layer over [NoteDao].
@@ -10,9 +14,11 @@ import kotlinx.coroutines.flow.Flow
  * All pin operations are atomic: unpinAll() runs before pinning the new note so exactly
  * zero or one note is ever pinned at a time.
  */
-class NotesRepository(context: Context) {
+class NotesRepository(private val dao: NoteDao) {
 
-    private val dao: NoteDao = NoteDatabase.getInstance(context).noteDao()
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    constructor(context: Context) : this(NoteDatabase.getInstance(context).noteDao())
 
     // ── Observe ───────────────────────────────────────────────────────────────
 
@@ -37,11 +43,27 @@ class NotesRepository(context: Context) {
      * If [note.id] already exists in the database it is replaced (upsert).
      */
     suspend fun save(note: NoteItem) {
-        dao.upsert(note.copy(updatedAt = System.currentTimeMillis()))
+        dao.saveAndPinTransactional(note.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    /** Fire-and-forget save utilizing the application scope. */
+    fun saveAsync(note: NoteItem, onSaved: suspend () -> Unit = {}) {
+        applicationScope.launch {
+            save(note)
+            onSaved()
+        }
     }
 
     /** Delete a note permanently. */
     suspend fun delete(id: String) = dao.deleteById(id)
+
+    /** Fire-and-forget delete utilizing the application scope. */
+    fun deleteAsync(id: String, onDeleted: suspend () -> Unit = {}) {
+        applicationScope.launch {
+            delete(id)
+            onDeleted()
+        }
+    }
 
     /**
      * Pin [id] as the widget note.
@@ -49,10 +71,6 @@ class NotesRepository(context: Context) {
      * If [id] is null or the note is already pinned and [pin] = false, just unpins everything.
      */
     suspend fun setPin(id: String?, pin: Boolean) {
-        dao.unpinAll()
-        if (pin && id != null) {
-            val note = dao.getById(id) ?: return
-            dao.upsert(note.copy(isPinned = true, updatedAt = note.updatedAt)) // don't bump updatedAt for a pin
-        }
+        dao.setPinTransactional(id, pin)
     }
 }

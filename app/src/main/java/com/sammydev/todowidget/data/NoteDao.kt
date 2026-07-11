@@ -38,4 +38,23 @@ interface NoteDao {
     /** Unpin all notes — called before pinning a new one so only one is ever pinned. */
     @Query("UPDATE notes SET isPinned = 0")
     suspend fun unpinAll()
+
+    /** Atomically unpin all and pin the target note. */
+    @Transaction
+    suspend fun setPinTransactional(id: String?, pin: Boolean) {
+        unpinAll()
+        if (pin && id != null) {
+            val note = getById(id) ?: return
+            upsert(note.copy(isPinned = true, updatedAt = note.updatedAt))
+        }
+    }
+
+    /** Atomically unpin all and upsert the note if it is pinned. */
+    @Transaction
+    suspend fun saveAndPinTransactional(note: NoteItem) {
+        if (note.isPinned) {
+            unpinAll()
+        }
+        upsert(note)
+    }
 }

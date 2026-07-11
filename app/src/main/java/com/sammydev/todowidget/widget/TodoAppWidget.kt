@@ -44,7 +44,6 @@ import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.sammydev.todowidget.R
@@ -53,7 +52,7 @@ import com.sammydev.todowidget.data.TodoWidgetRepository
 
 // ── Colour palette — True Black theme with Vibrant Teal Accents ────────────────────────
 private val BgDark         = ColorProvider(Color(0xFF000000)) // Pure Black
-private val AccentTeal     = ColorProvider(Color(0xFF00F5D4)) // Vibrant Teal Accent
+private val AccentTeal     = ColorProvider(Color(0xFF00F5D4)) // Vibrant Teal AccentTeal
 private val AccentTealMuted = ColorProvider(Color(0x3300F5D4)) // Muted/semi-transparent Teal
 private val TextPrimary    = ColorProvider(Color(0xFFFFFFFF)) // Pure White
 private val TextSecondary  = ColorProvider(Color(0xFF94A3B8)) // Slate Gray
@@ -79,28 +78,27 @@ class TodoAppWidget : GlanceAppWidget() {
             // Scaling fonts based on widget size
             val size = LocalSize.current
             val titleSize = when {
-                size.width < 120.dp -> 11.sp
-                size.width < 180.dp -> 13.sp
-                size.width < 250.dp -> 15.sp
-                else -> 17.sp
+                size.width < 120.dp -> 14.sp
+                size.width < 180.dp -> 16.sp
+                size.width < 250.dp -> 18.sp
+                else -> 20.sp
             }
             val itemSize = when {
-                size.width < 120.dp -> 10.sp
+                size.width < 120.dp -> 13.sp
+                size.width < 180.dp -> 15.sp
+                size.width < 250.dp -> 16.sp
+                else -> 17.sp
+            }
+            val subtitleSize = when {
+                size.width < 120.dp -> 11.sp
                 size.width < 180.dp -> 12.sp
                 size.width < 250.dp -> 13.sp
                 else -> 14.sp
-            }
-            val subtitleSize = when {
-                size.width < 120.dp -> 8.sp
-                size.width < 180.dp -> 9.sp
-                size.width < 250.dp -> 10.sp
-                else -> 11.sp
             }
 
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(BgDark)
                     .cornerRadius(24.dp)
                     .padding(12.dp)
             ) {
@@ -133,17 +131,19 @@ class TodoAppWidget : GlanceAppWidget() {
                             modifier = GlanceModifier.fillMaxSize()
                         ) {
                             items(todoList) { item ->
-                                TodoItemRow(
-                                    item = item, 
-                                    itemSize = itemSize
-                                )
-                                // Row separator
-                                Box(
-                                    modifier = GlanceModifier
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(DividerColor)
-                                ) {}
+                                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                                    TodoItemRow(
+                                        item = item, 
+                                        itemSize = itemSize
+                                    )
+                                    // Row separator
+                                    Box(
+                                        modifier = GlanceModifier
+                                            .fillMaxWidth()
+                                            .height(1.dp)
+                                            .background(DividerColor)
+                                    ) {}
+                                }
                             }
                         }
                     }
@@ -249,8 +249,8 @@ private fun Header(
         // Expand / open task manager button
         Box(
             modifier = GlanceModifier
-                .size(28.dp)
-                .cornerRadius(14.dp)
+                .size(56.dp)
+                .cornerRadius(28.dp)
                 .background(AccentTealMuted)
                 .clickable(
                     actionStartActivity(
@@ -263,7 +263,7 @@ private fun Header(
             Image(
                 provider = ImageProvider(R.drawable.ic_add),
                 contentDescription = "Open full task manager",
-                modifier = GlanceModifier.size(16.dp),
+                modifier = GlanceModifier.size(32.dp),
                 colorFilter = androidx.glance.ColorFilter.tint(AccentTeal)
             )
         }
@@ -347,20 +347,11 @@ fun TodoItemRow(
         // Task text
         Text(
             text = if (item.text.length > 55) item.text.take(52) + "…" else item.text,
-            style = if (item.isCompleted) {
-                TextStyle(
-                    color = TextDone,
-                    fontSize = itemSize,
-                    fontWeight = FontWeight.Bold,
-                    textDecoration = TextDecoration.LineThrough
-                )
-            } else {
-                TextStyle(
-                    color = TextPrimary,
-                    fontSize = itemSize,
-                    fontWeight = FontWeight.Bold
-                )
-            },
+            style = TextStyle(
+                fontWeight = FontWeight.Bold,
+                fontSize = itemSize,
+                color = if (item.isCompleted) TextDone else TextPrimary
+            ),
             modifier = GlanceModifier.defaultWeight()
         )
 

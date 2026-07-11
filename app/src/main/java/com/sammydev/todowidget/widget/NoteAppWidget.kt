@@ -21,6 +21,7 @@ import com.sammydev.todowidget.R
 import com.sammydev.todowidget.data.NoteColor
 import com.sammydev.todowidget.data.NoteItem
 import com.sammydev.todowidget.data.NotesRepository
+import com.sammydev.todowidget.utils.stripHtml
 
 // ── Palette ────────────────────────────────────────────────────────────────────
 private val NoteWidgetBg   = ColorProvider(Color(0xFF080F1E))
@@ -76,7 +77,6 @@ private fun NoteWidgetContent(context: Context, note: NoteItem?) {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(NoteWidgetBg)
             .cornerRadius(20.dp)
             .clickable(actionStartActivity(tapIntent)),
         contentAlignment = Alignment.TopStart
@@ -130,7 +130,7 @@ private fun PinnedNoteContent(note: NoteItem) {
                     text  = "PINNED NOTE",
                     style = TextStyle(
                         color      = accentColor,
-                        fontSize   = 9.sp,
+                        fontSize   = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -144,7 +144,7 @@ private fun PinnedNoteContent(note: NoteItem) {
                     text  = note.title,
                     style = TextStyle(
                         color      = NoteTextPrim,
-                        fontSize   = 16.sp,
+                        fontSize   = 19.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     maxLines = 2
@@ -163,20 +163,14 @@ private fun PinnedNoteContent(note: NoteItem) {
             Spacer(GlanceModifier.height(6.dp))
 
             // Body preview — strip HTML tags for plain-text widget display
-            val plainBody = note.bodyHtml
-                .replace(Regex("<[^>]*>"), "")   // strip HTML tags
-                .replace("&nbsp;", " ")
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&amp;", "&")
-                .trim()
+            val plainBody = note.bodyHtml.stripHtml()
 
             if (plainBody.isNotBlank()) {
                 Text(
                     text  = plainBody,
                     style = TextStyle(
                         color      = ColorProvider(Color(0xFFF0F4FF).copy(alpha = 0.8f)),
-                        fontSize   = 13.sp,
+                        fontSize   = 16.sp,
                         fontWeight = FontWeight.Normal
                     ),
                     maxLines = 8
@@ -199,7 +193,7 @@ private fun EmptyNoteState() {
                 text  = "No pinned note",
                 style = TextStyle(
                     color      = NoteTextPrim,
-                    fontSize   = 15.sp,
+                    fontSize   = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
             )
@@ -208,7 +202,7 @@ private fun EmptyNoteState() {
                 text  = "Open WidgIt → Notes → 📌 to pin one here",
                 style = TextStyle(
                     color    = NoteTextSec,
-                    fontSize = 11.sp
+                    fontSize = 14.sp
                 )
             )
         }

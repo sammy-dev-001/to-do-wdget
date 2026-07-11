@@ -18,6 +18,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.TextStyle
@@ -34,16 +35,10 @@ import kotlinx.coroutines.*
 import java.text.SimpleDateFormat
 import java.util.*
 
-// ── Shared design tokens (navy/blue system) ───────────────────────────────────
-private val EditorBg       = Color(0xFF060D1B)
-private val ToolbarBg      = Color(0xFF0B1426)
-private val CardBgEditor   = Color(0xFF0E1A30)
-private val AccentBlue     = Color(0xFF3B82F6)
-private val AccentGreen    = Color(0xFF22C55E)
-private val TextPrimary    = Color(0xFFF0F4FF)
-private val TextSecondary  = Color(0xFF6B7FA3)
-private val BorderColor    = Color(0xFF1A2744)
-private val PillBg         = Color(0xFF131F38)
+import com.sammydev.todowidget.ui.theme.DesignTokens
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 
 // ── Intent extras ─────────────────────────────────────────────────────────────
 const val EXTRA_NOTE_ID = "note_id"  // String — pass to open an existing note
@@ -103,10 +98,11 @@ private fun NoteEditorScreen(
     }
 
     // Auto-save helper
-    fun save() = lifecycleScope.launch {
+    fun save() {
         val html = richState.toHtml()
-        if (title.isBlank() && html.isBlank()) return@launch // don't save empty notes
-        repo.save(
+        if (title.isBlank() && html.isBlank()) return // don't save empty notes
+        
+        repo.saveAsync(
             NoteItem(
                 id       = existingId,
                 title    = title,
@@ -114,10 +110,11 @@ private fun NoteEditorScreen(
                 colorHex = colorHex,
                 isPinned = isPinned
             )
-        )
-        // If pinned, push a widget update
-        if (isPinned) {
-            NoteAppWidget.updateAll(context)
+        ) {
+            // If pinned, push a widget update after saving completes
+            if (isPinned) {
+                NoteAppWidget.updateAll(context)
+            }
         }
     }
 
@@ -131,7 +128,7 @@ private fun NoteEditorScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(EditorBg)
+            .background(Brush.verticalGradient(DesignTokens.SheetGradientColors))
             .systemBarsPadding()
             .imePadding()
     ) {
@@ -146,8 +143,7 @@ private fun NoteEditorScreen(
                     onBack()
                 },
                 onDelete    = {
-                    lifecycleScope.launch {
-                        repo.delete(existingId)
+                    repo.deleteAsync(existingId) {
                         onBack()
                     }
                 },
@@ -168,7 +164,7 @@ private fun NoteEditorScreen(
 
             if (isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AccentBlue)
+                    CircularProgressIndicator(color = DesignTokens.AccentBlue)
                 }
             } else {
                 // ── Title field ──────────────────────────────────────────────
@@ -179,7 +175,7 @@ private fun NoteEditorScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     textStyle   = TextStyle(
-                        color      = TextPrimary,
+                        color      = DesignTokens.TextPrimary,
                         fontSize   = 26.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 32.sp
@@ -190,7 +186,7 @@ private fun NoteEditorScreen(
                             Text(
                                 "Title",
                                 style = TextStyle(
-                                    color      = TextSecondary.copy(alpha = 0.5f),
+                                    color      = DesignTokens.TextSecondary.copy(alpha = 0.5f),
                                     fontSize   = 26.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -206,7 +202,7 @@ private fun NoteEditorScreen(
                         .fillMaxWidth()
                         .height(1.dp)
                         .padding(horizontal = 20.dp)
-                        .background(BorderColor)
+                        .background(DesignTokens.BorderColor)
                 )
 
                 // ── Rich text body ────────────────────────────────────────────
@@ -217,7 +213,7 @@ private fun NoteEditorScreen(
                         .weight(1f)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     textStyle = TextStyle(
-                        color      = TextPrimary.copy(alpha = 0.9f),
+                        color      = DesignTokens.TextPrimary.copy(alpha = 0.9f),
                         fontSize   = 16.sp,
                         lineHeight = 24.sp
                     ),
@@ -225,7 +221,7 @@ private fun NoteEditorScreen(
                         Text(
                             "Start writing…",
                             style = TextStyle(
-                                color    = TextSecondary.copy(alpha = 0.4f),
+                                color    = DesignTokens.TextSecondary.copy(alpha = 0.4f),
                                 fontSize = 16.sp
                             )
                         )
@@ -234,7 +230,7 @@ private fun NoteEditorScreen(
                         containerColor        = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
-                        cursorColor           = AccentBlue
+                        cursorColor           = DesignTokens.AccentBlue
                     )
                 )
 
@@ -262,7 +258,7 @@ private fun EditorTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ToolbarBg)
+            .background(Color.Transparent)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -271,7 +267,7 @@ private fun EditorTopBar(
             Icon(
                 imageVector        = Icons.Rounded.ArrowBackIosNew,
                 contentDescription = "Back",
-                tint               = TextPrimary,
+                tint               = DesignTokens.TextPrimary,
                 modifier           = Modifier.size(20.dp)
             )
         }
@@ -279,7 +275,7 @@ private fun EditorTopBar(
         Text(
             text  = "NOTE",
             style = TextStyle(
-                color         = AccentBlue,
+                color         = DesignTokens.AccentBlue,
                 fontSize      = 12.sp,
                 fontWeight    = FontWeight.ExtraBold,
                 letterSpacing = 2.sp
@@ -291,7 +287,7 @@ private fun EditorTopBar(
         Text(
             text  = "Auto-saved",
             style = TextStyle(
-                color    = TextSecondary.copy(alpha = 0.5f),
+                color    = DesignTokens.TextSecondary.copy(alpha = 0.5f),
                 fontSize = 10.sp
             )
         )
@@ -303,7 +299,7 @@ private fun EditorTopBar(
             Icon(
                 imageVector        = if (isPinned) Icons.Rounded.PushPin else Icons.Rounded.PushPin,
                 contentDescription = if (isPinned) "Unpin from widget" else "Pin to widget",
-                tint               = if (isPinned) accentColor else TextSecondary.copy(alpha = 0.5f),
+                tint               = if (isPinned) accentColor else DesignTokens.TextSecondary.copy(alpha = 0.5f),
                 modifier           = Modifier.size(20.dp)
             )
         }
@@ -331,13 +327,13 @@ private fun FormatToolbar(
     val colours = NoteColor.entries
 
     Surface(
-        modifier    = Modifier.fillMaxWidth(),
-        color       = ToolbarBg,
+        modifier    = Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC060D1F)))),
+        color       = Color.Transparent,
         tonalElevation = 0.dp
     ) {
         Column {
             // Top divider
-            Box(Modifier.fillMaxWidth().height(1.dp).background(BorderColor))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.BorderColor))
 
             // Format actions row
             Row(
@@ -348,22 +344,22 @@ private fun FormatToolbar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment     = Alignment.CenterVertically
             ) {
-                FormatButton("B", richState.currentSpanStyle.fontWeight == FontWeight.Bold) {
+                FormatButton("B", richState.currentSpanStyle.fontWeight == FontWeight.Bold, "Bold") {
                     richState.toggleSpanStyle(
                         androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)
                     )
                 }
-                FormatButton("I", richState.currentSpanStyle.fontStyle == androidx.compose.ui.text.font.FontStyle.Italic) {
+                FormatButton("I", richState.currentSpanStyle.fontStyle == androidx.compose.ui.text.font.FontStyle.Italic, "Italic") {
                     richState.toggleSpanStyle(
                         androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
                     )
                 }
-                FormatButton("U", richState.currentSpanStyle.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.Underline) == true) {
+                FormatButton("U", richState.currentSpanStyle.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.Underline) == true, "Underline") {
                     richState.toggleSpanStyle(
                         androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
                     )
                 }
-                FormatButton("S̶", richState.currentSpanStyle.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.LineThrough) == true) {
+                FormatButton("S̶", richState.currentSpanStyle.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.LineThrough) == true, "Strikethrough") {
                     richState.toggleSpanStyle(
                         androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
                     )
@@ -374,18 +370,18 @@ private fun FormatToolbar(
                     modifier = Modifier
                         .height(22.dp)
                         .width(1.dp)
-                        .background(BorderColor)
+                        .background(DesignTokens.BorderColor)
                         .padding(horizontal = 6.dp)
                 )
 
-                FormatButton("• List", richState.isUnorderedList) {
+                FormatButton("• List", richState.isUnorderedList, "Bullet List") {
                     richState.toggleUnorderedList()
                 }
-                FormatButton("1. List", richState.isOrderedList) {
+                FormatButton("1. List", richState.isOrderedList, "Numbered List") {
                     richState.toggleOrderedList()
                 }
 
-                Box(Modifier.height(22.dp).width(1.dp).background(BorderColor).padding(horizontal = 6.dp))
+                Box(Modifier.height(22.dp).width(1.dp).background(DesignTokens.BorderColor).padding(horizontal = 6.dp))
 
                 // Colour swatches
                 colours.forEach { nc ->
@@ -401,6 +397,10 @@ private fun FormatToolbar(
                                 shape = CircleShape
                             )
                             .clickable { onColorPick(nc.hex) }
+                            .semantics {
+                                contentDescription = "Color " + nc.name
+                                stateDescription = if (selected) "Selected" else "Unselected"
+                            }
                     )
                 }
             }
@@ -411,19 +411,23 @@ private fun FormatToolbar(
 // ── Format button ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun FormatButton(label: String, isActive: Boolean, onClick: () -> Unit) {
+private fun FormatButton(label: String, isActive: Boolean, contentDescription: String? = null, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .background(if (isActive) Color(0xFF1E3A5F) else Color.Transparent)
             .clickable(onClick = onClick)
+            .semantics { 
+                this.contentDescription = contentDescription ?: label
+                this.stateDescription = if (isActive) "Active" else "Inactive"
+            }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text  = label,
             style = TextStyle(
-                color      = if (isActive) Color(0xFF3B82F6) else TextSecondary,
+                color      = if (isActive) Color(0xFF3B82F6) else DesignTokens.TextSecondary,
                 fontSize   = 13.sp,
                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
             )

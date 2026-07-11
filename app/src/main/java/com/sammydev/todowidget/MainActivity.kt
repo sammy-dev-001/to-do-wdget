@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sammydev.todowidget.ui.theme.DesignTokens
 
 /**
  * Launcher activity — shown when the user taps the app icon.
@@ -52,21 +54,28 @@ private fun OnboardingScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0D0D0F))
+            .background(Brush.verticalGradient(DesignTokens.SheetGradientColors))
     ) {
-        // Subtle gradient blob in the background
-        Box(
+        val context = LocalContext.current
+
+        // Top Right Dismiss Button
+        IconButton(
+            onClick = { 
+                context.startActivity(Intent(context, TaskManagerActivity::class.java))
+                (context as? android.app.Activity)?.finish() 
+            },
             modifier = Modifier
-                .size(320.dp)
-                .align(Alignment.TopCenter)
-                .offset(y = (-60).dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(Color(0xFF0A84FF).copy(alpha = 0.25f), Color.Transparent)
-                    )
-                )
-        )
+                .align(Alignment.TopEnd)
+                .padding(16.dp)
+                .padding(top = 24.dp) // status bar padding
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close",
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -80,7 +89,7 @@ private fun OnboardingScreen() {
                 modifier = Modifier
                     .size(88.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF0A84FF)),
+                    .background(Brush.linearGradient(DesignTokens.PrimaryActionGradient)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -131,17 +140,17 @@ private fun OnboardingScreen() {
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.weight(1f))
 
-            val context = LocalContext.current
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = { 
                         context.startActivity(Intent(context, TaskManagerActivity::class.java))
+                        (context as? android.app.Activity)?.finish()
                     },
-                    modifier = Modifier.weight(1f).height(56.dp),
+                    modifier = Modifier.weight(1f).height(56.dp).background(Brush.linearGradient(DesignTokens.PrimaryActionGradient), RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
                     Text(
                         text = "Tasks",
@@ -153,16 +162,17 @@ private fun OnboardingScreen() {
 
                 Button(
                     onClick = { 
-                        context.startActivity(Intent(context, NoteEditorActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        context.startActivity(Intent(context, TaskManagerActivity::class.java).apply {
+                            putExtra("open_tab", "NOTES")
                         })
+                        (context as? android.app.Activity)?.finish()
                     },
-                    modifier = Modifier.weight(1f).height(56.dp),
+                    modifier = Modifier.weight(1f).height(56.dp).background(Brush.linearGradient(DesignTokens.CardSurfaceGradient), RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C2C2E))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
                     Text(
-                        text = "Notepad",
+                        text = "Notes",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -180,7 +190,7 @@ private fun StepRow(step: String, text: String) {
             modifier = Modifier
                 .size(26.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF0A84FF)),
+                .background(Brush.linearGradient(DesignTokens.PrimaryActionGradient)),
             contentAlignment = Alignment.Center
         ) {
             Text(text = step, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
