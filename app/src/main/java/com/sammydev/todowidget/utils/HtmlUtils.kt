@@ -4,7 +4,7 @@ package com.sammydev.todowidget.utils
  * Utility extensions for HTML processing.
  */
 
-private val BLOCK_BREAK_REGEX = Regex("(?i)</?(p|div|li|h[1-6]|blockquote)\\b[^>]*>|<br\\s*/?>")
+private val BLOCK_BREAK_REGEX = Regex("(?i)</(p|div|li|h[1-6]|blockquote)>|<br\\s*/?>")
 private val HTML_TAG_REGEX = Regex("<[^>]*>")
 private val MULTI_NEWLINE_REGEX = Regex("\\n{3,}")
 

@@ -12,6 +12,12 @@ class HtmlUtilsTest {
     }
 
     @Test
+    fun `stripHtml preserves list item line breaks`() {
+        val html = "<ul><li>One</li><li>Two</li></ul>"
+        assertEquals("One\nTwo", html.stripHtml())
+    }
+
+    @Test
     fun `stripHtml returns blank for empty formatting tags`() {
         val html = "<p><br></p>"
         assertEquals("", html.stripHtml())
