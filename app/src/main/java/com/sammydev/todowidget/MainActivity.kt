@@ -1,5 +1,6 @@
 package com.sammydev.todowidget
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -25,13 +26,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sammydev.todowidget.ui.theme.DesignTokens
 
+const val EXTRA_FROM_MANAGER = "from_manager"
+
 /**
- * Launcher activity — shown when the user taps the app icon.
- * Provides install instructions and allows opening the main task manager.
+ * Onboarding / help activity — explains how to place the widgets on the home screen
+ * and routes to Tasks or Notes in [TaskManagerActivity].
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val fromManager = intent.getBooleanExtra(EXTRA_FROM_MANAGER, false)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -43,14 +47,25 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color.White
                 )
             ) {
-                OnboardingScreen()
+                OnboardingScreen(fromManager = fromManager)
             }
         }
     }
 }
 
+private fun navigateToManager(context: android.content.Context, fromManager: Boolean, openTab: String? = null) {
+    if (!fromManager || openTab != null) {
+        val intent = Intent(context, TaskManagerActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (openTab != null) putExtra("open_tab", openTab)
+        }
+        context.startActivity(intent)
+    }
+    (context as? Activity)?.finish()
+}
+
 @Composable
-private fun OnboardingScreen() {
+private fun OnboardingScreen(fromManager: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -60,14 +75,11 @@ private fun OnboardingScreen() {
 
         // Top Right Dismiss Button
         IconButton(
-            onClick = { 
-                context.startActivity(Intent(context, TaskManagerActivity::class.java))
-                (context as? android.app.Activity)?.finish() 
-            },
+            onClick = { navigateToManager(context, fromManager) },
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(16.dp)
-                .padding(top = 24.dp) // status bar padding
+                .padding(top = 24.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
@@ -84,7 +96,7 @@ private fun OnboardingScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // App icon placeholder
+            // App icon
             Box(
                 modifier = Modifier
                     .size(88.dp)
@@ -112,7 +124,7 @@ private fun OnboardingScreen() {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Your tasks, always on your home screen.",
+                text = "Your tasks and notes, always on your home screen.",
                 fontSize = 16.sp,
                 color = Color(0xFF8E8E93),
                 textAlign = TextAlign.Center
@@ -135,20 +147,23 @@ private fun OnboardingScreen() {
                     )
                     StepRow(step = "1", text = "Long-press an empty area on your home screen")
                     StepRow(step = "2", text = "Tap \"Widgets\"")
-                    StepRow(step = "3", text = "Find \"WidgIt\" and drag it to your home screen")
-                    StepRow(step = "4", text = "Tap \"+ Add\" on the widget to create tasks")
+                    StepRow(step = "3", text = "Find \"WidgIt\" and drag a Tasks or Notes widget to your home screen")
+                    StepRow(step = "4", text = "Tap \"+\" on the widget to add tasks or pin a note")
                 }
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Button(
-                    onClick = { 
-                        context.startActivity(Intent(context, TaskManagerActivity::class.java))
-                        (context as? android.app.Activity)?.finish()
-                    },
-                    modifier = Modifier.weight(1f).height(56.dp).background(Brush.linearGradient(DesignTokens.PrimaryActionGradient), RoundedCornerShape(16.dp)),
+                    onClick = { navigateToManager(context, fromManager, openTab = "TASKS") },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .background(Brush.linearGradient(DesignTokens.PrimaryActionGradient), RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
@@ -161,13 +176,11 @@ private fun OnboardingScreen() {
                 }
 
                 Button(
-                    onClick = { 
-                        context.startActivity(Intent(context, TaskManagerActivity::class.java).apply {
-                            putExtra("open_tab", "NOTES")
-                        })
-                        (context as? android.app.Activity)?.finish()
-                    },
-                    modifier = Modifier.weight(1f).height(56.dp).background(Brush.linearGradient(DesignTokens.CardSurfaceGradient), RoundedCornerShape(16.dp)),
+                    onClick = { navigateToManager(context, fromManager, openTab = "NOTES") },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .background(Brush.linearGradient(DesignTokens.CardSurfaceGradient), RoundedCornerShape(16.dp)),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {

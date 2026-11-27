@@ -3,28 +3,49 @@ package com.sammydev.todowidget.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.*
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.*
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.layout.*
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.glance.text.*
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.sammydev.todowidget.EXTRA_NOTE_ID
 import com.sammydev.todowidget.NoteEditorActivity
 import com.sammydev.todowidget.R
-import com.sammydev.todowidget.data.NoteColor
 import com.sammydev.todowidget.data.NoteItem
 import com.sammydev.todowidget.data.NotesRepository
 import com.sammydev.todowidget.utils.stripHtml
 
 // ── Palette ────────────────────────────────────────────────────────────────────
-private val NoteWidgetBg   = ColorProvider(Color(0xFF080F1E))
 private val NoteTextPrim   = ColorProvider(Color(0xFFF0F4FF))
 private val NoteTextSec    = ColorProvider(Color(0xFF6B7FA3))
 private val NoteAccentBlue = ColorProvider(Color(0xFF3B82F6))
@@ -33,9 +54,8 @@ private val NoteDivider    = ColorProvider(Color(0xFF1A2744))
 /**
  * A standalone home-screen widget that displays the user's single pinned note.
  *
- * Unlike [TodoAppWidget], this widget reads directly from the Room database on
- * every update rather than from Glance state — notes can be large and are
- * unsuitable for Preferences DataStore in the widget state.
+ * Unlike [TodoAppWidget], this widget reads directly from the Room database
+ * rather than from DataStore — notes can be large and are unsuitable for Preferences.
  *
  * Tap anywhere on the widget opens [NoteEditorActivity] pre-loaded with the pinned note.
  * If nothing is pinned, tapping opens a new blank note.
@@ -45,16 +65,17 @@ class NoteAppWidget : GlanceAppWidget() {
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val repo       = NotesRepository(context)
-        val pinnedNote = repo.getPinned()
+        val repo          = NotesRepository(context)
+        val initialPinned = repo.getPinned()
 
         provideContent {
+            val pinnedNote by repo.observePinned().collectAsState(initial = initialPinned)
             NoteWidgetContent(context = context, note = pinnedNote)
         }
     }
 
     companion object {
-        /** Call this after pinning/unpinning a note to refresh all widget instances. */
+        /** Call this after pinning, unpinning, or updating a pinned note to refresh all widget instances. */
         suspend fun updateAll(context: Context) {
             val manager = GlanceAppWidgetManager(context)
             val glanceIds = manager.getGlanceIds(NoteAppWidget::class.java)
@@ -120,9 +141,9 @@ private fun PinnedNoteContent(note: NoteItem) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
-                    provider           = ImageProvider(R.drawable.ic_add), // repurposed as pin icon
+                    provider           = ImageProvider(R.drawable.ic_pin),
                     contentDescription = "Pinned",
-                    modifier           = GlanceModifier.size(12.dp),
+                    modifier           = GlanceModifier.size(14.dp),
                     colorFilter        = ColorFilter.tint(accentColor)
                 )
                 Spacer(GlanceModifier.width(6.dp))
@@ -199,7 +220,7 @@ private fun EmptyNoteState() {
             )
             Spacer(GlanceModifier.height(6.dp))
             Text(
-                text  = "Open WidgIt → Notes → 📌 to pin one here",
+                text  = "Open WidgIt → Notes → Pin to show one here",
                 style = TextStyle(
                     color    = NoteTextSec,
                     fontSize = 14.sp

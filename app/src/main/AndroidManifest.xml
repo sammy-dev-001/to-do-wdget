@@ -31,10 +31,6 @@
         </activity>
 
         <!-- ── Full-screen note editor ──────────────────────────────────── -->
-        <!--
-            Uses the translucent theme so it can slide over the home screen
-            scrim consistently with TaskManagerActivity.
-        -->
         <activity
             android:name=".NoteEditorActivity"
             android:exported="false"

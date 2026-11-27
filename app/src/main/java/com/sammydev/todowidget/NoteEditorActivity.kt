@@ -3,13 +3,10 @@ package com.sammydev.todowidget
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -17,31 +14,38 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.*
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.lifecycleScope
+import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.model.rememberRichTextState
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditor
 import com.mohamedrejeb.richeditor.ui.material3.RichTextEditorDefaults
 import com.sammydev.todowidget.data.*
-import com.sammydev.todowidget.widget.NoteAppWidget
-import kotlinx.coroutines.*
-import java.text.SimpleDateFormat
-import java.util.*
-
 import com.sammydev.todowidget.ui.theme.DesignTokens
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
+import com.sammydev.todowidget.utils.stripHtml
+import com.sammydev.todowidget.widget.NoteAppWidget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.*
 
 // ── Intent extras ─────────────────────────────────────────────────────────────
 const val EXTRA_NOTE_ID = "note_id"  // String — pass to open an existing note
+
+private data class NoteSnapshot(
+    val title: String,
+    val bodyHtml: String,
+    val colorHex: String,
+    val isPinned: Boolean
+)
 
 class NoteEditorActivity : ComponentActivity() {
 
@@ -55,10 +59,9 @@ class NoteEditorActivity : ComponentActivity() {
 
         setContent {
             NoteEditorScreen(
-                context        = applicationContext,
-                noteId         = noteId,
-                lifecycleScope = lifecycleScope,
-                onBack         = ::finish
+                context = applicationContext,
+                noteId  = noteId,
+                onBack  = ::finish
             )
         }
     }
@@ -71,48 +74,69 @@ class NoteEditorActivity : ComponentActivity() {
 private fun NoteEditorScreen(
     context: android.content.Context,
     noteId: String?,
-    lifecycleScope: CoroutineScope,
     onBack: () -> Unit
 ) {
-    val repo       = remember { NotesRepository(context) }
-    val richState  = rememberRichTextState()
-    var title      by remember { mutableStateOf("") }
-    var colorHex   by remember { mutableStateOf(NoteColor.DEFAULT.hex) }
-    var isPinned   by remember { mutableStateOf(false) }
-    var isLoading  by remember { mutableStateOf(noteId != null) }
-    var existingId by remember { mutableStateOf(noteId ?: UUID.randomUUID().toString()) }
-    val haptic     = LocalHapticFeedback.current
+    val repo               = remember { NotesRepository(context) }
+    val richState          = rememberRichTextState()
+    var title              by remember { mutableStateOf("") }
+    var colorHex           by remember { mutableStateOf(NoteColor.DEFAULT.hex) }
+    var isPinned           by remember { mutableStateOf(false) }
+    var wasInitiallyPinned by remember { mutableStateOf(false) }
+    var isLoading          by remember { mutableStateOf(noteId != null) }
+    var hasLoaded          by remember { mutableStateOf(noteId == null) }
+    var isDeleted          by remember { mutableStateOf(false) }
+    var lastSavedSnapshot  by remember { mutableStateOf<NoteSnapshot?>(null) }
+    var createdAt          by remember { mutableStateOf(System.currentTimeMillis()) }
+    val existingId         = remember(noteId) { noteId ?: UUID.randomUUID().toString() }
+    val haptic             = LocalHapticFeedback.current
 
     // Load existing note
     LaunchedEffect(noteId) {
         if (noteId != null) {
             val note = repo.getById(noteId)
             if (note != null) {
-                title    = note.title
-                colorHex = note.colorHex
-                isPinned = note.isPinned
+                title              = note.title
+                colorHex           = note.colorHex
+                isPinned           = note.isPinned
+                wasInitiallyPinned = note.isPinned
+                createdAt          = note.createdAt
                 richState.setHtml(note.bodyHtml)
+                lastSavedSnapshot  = NoteSnapshot(
+                    title    = note.title,
+                    bodyHtml = richState.toHtml(),
+                    colorHex = note.colorHex,
+                    isPinned = note.isPinned
+                )
             }
             isLoading = false
+            hasLoaded = true
         }
     }
 
-    // Auto-save helper
+    // Auto-save helper (deduplicated & guarded against post-delete resurrection)
     fun save() {
+        if (isDeleted || !hasLoaded) return
         val html = richState.toHtml()
-        if (title.isBlank() && html.isBlank()) return // don't save empty notes
-        
+        if (title.isBlank() && html.stripHtml().isBlank()) return // don't save empty notes
+
+        val snapshot = NoteSnapshot(title, html, colorHex, isPinned)
+        if (snapshot == lastSavedSnapshot) return
+        lastSavedSnapshot = snapshot
+
+        val shouldRefreshWidget = isPinned || wasInitiallyPinned
+        wasInitiallyPinned = isPinned
+
         repo.saveAsync(
             NoteItem(
-                id       = existingId,
-                title    = title,
-                bodyHtml = html,
-                colorHex = colorHex,
-                isPinned = isPinned
+                id        = existingId,
+                title     = title,
+                bodyHtml  = html,
+                colorHex  = colorHex,
+                isPinned  = isPinned,
+                createdAt = createdAt
             )
         ) {
-            // If pinned, push a widget update after saving completes
-            if (isPinned) {
+            if (shouldRefreshWidget) {
                 NoteAppWidget.updateAll(context)
             }
         }
@@ -123,7 +147,13 @@ private fun NoteEditorScreen(
         onDispose { save() }
     }
 
-    val accentColor = Color(android.graphics.Color.parseColor(colorHex))
+    val accentColor = remember(colorHex) {
+        try {
+            Color(android.graphics.Color.parseColor(colorHex))
+        } catch (_: Exception) {
+            DesignTokens.AccentBlue
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -143,8 +173,15 @@ private fun NoteEditorScreen(
                     onBack()
                 },
                 onDelete    = {
+                    isDeleted = true
+                    val shouldRefreshWidget = isPinned || wasInitiallyPinned
                     repo.deleteAsync(existingId) {
-                        onBack()
+                        if (shouldRefreshWidget) {
+                            NoteAppWidget.updateAll(context)
+                        }
+                        withContext(Dispatchers.Main) {
+                            onBack()
+                        }
                     }
                 },
                 onTogglePin = {
@@ -168,19 +205,19 @@ private fun NoteEditorScreen(
                 }
             } else {
                 // ── Title field ──────────────────────────────────────────────
-                androidx.compose.foundation.text.BasicTextField(
-                    value       = title,
+                BasicTextField(
+                    value         = title,
                     onValueChange = { if (it.length <= 120) title = it },
-                    modifier    = Modifier
+                    modifier      = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 16.dp),
-                    textStyle   = TextStyle(
+                    textStyle     = TextStyle(
                         color      = DesignTokens.TextPrimary,
                         fontSize   = 26.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 32.sp
                     ),
-                    maxLines    = 3,
+                    maxLines      = 3,
                     decorationBox = { inner ->
                         if (title.isEmpty()) {
                             Text(
@@ -207,12 +244,12 @@ private fun NoteEditorScreen(
 
                 // ── Rich text body ────────────────────────────────────────────
                 RichTextEditor(
-                    state   = richState,
-                    modifier = Modifier
+                    state       = richState,
+                    modifier    = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    textStyle = TextStyle(
+                    textStyle   = TextStyle(
                         color      = DesignTokens.TextPrimary.copy(alpha = 0.9f),
                         fontSize   = 16.sp,
                         lineHeight = 24.sp
@@ -226,11 +263,11 @@ private fun NoteEditorScreen(
                             )
                         )
                     },
-                    colors = RichTextEditorDefaults.richTextEditorColors(
-                        containerColor        = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
+                    colors      = RichTextEditorDefaults.richTextEditorColors(
+                        containerColor          = Color.Transparent,
+                        focusedIndicatorColor   = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
-                        cursorColor           = DesignTokens.AccentBlue
+                        cursorColor             = DesignTokens.AccentBlue
                     )
                 )
 
@@ -273,8 +310,8 @@ private fun EditorTopBar(
         }
 
         Text(
-            text  = "NOTE",
-            style = TextStyle(
+            text     = "NOTE",
+            style    = TextStyle(
                 color         = DesignTokens.AccentBlue,
                 fontSize      = 12.sp,
                 fontWeight    = FontWeight.ExtraBold,
@@ -283,7 +320,6 @@ private fun EditorTopBar(
             modifier = Modifier.weight(1f)
         )
 
-        // Word count
         Text(
             text  = "Auto-saved",
             style = TextStyle(
@@ -297,7 +333,7 @@ private fun EditorTopBar(
         // Pin toggle
         IconButton(onClick = onTogglePin) {
             Icon(
-                imageVector        = if (isPinned) Icons.Rounded.PushPin else Icons.Rounded.PushPin,
+                imageVector        = Icons.Rounded.PushPin,
                 contentDescription = if (isPinned) "Unpin from widget" else "Pin to widget",
                 tint               = if (isPinned) accentColor else DesignTokens.TextSecondary.copy(alpha = 0.5f),
                 modifier           = Modifier.size(20.dp)
@@ -320,15 +356,17 @@ private fun EditorTopBar(
 
 @Composable
 private fun FormatToolbar(
-    richState: com.mohamedrejeb.richeditor.model.RichTextState,
+    richState: RichTextState,
     colorHex: String,
     onColorPick: (String) -> Unit
 ) {
     val colours = NoteColor.entries
 
     Surface(
-        modifier    = Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC060D1F)))),
-        color       = Color.Transparent,
+        modifier       = Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC060D1F)))),
+        color          = Color.Transparent,
         tonalElevation = 0.dp
     ) {
         Column {
@@ -337,42 +375,42 @@ private fun FormatToolbar(
 
             // Format actions row
             Row(
-                modifier = Modifier
+                modifier              = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment     = Alignment.CenterVertically
             ) {
                 FormatButton("B", richState.currentSpanStyle.fontWeight == FontWeight.Bold, "Bold") {
-                    richState.toggleSpanStyle(
-                        androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)
-                    )
+                    richState.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold))
                 }
-                FormatButton("I", richState.currentSpanStyle.fontStyle == androidx.compose.ui.text.font.FontStyle.Italic, "Italic") {
-                    richState.toggleSpanStyle(
-                        androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
-                    )
+                FormatButton("I", richState.currentSpanStyle.fontStyle == FontStyle.Italic, "Italic") {
+                    richState.toggleSpanStyle(SpanStyle(fontStyle = FontStyle.Italic))
                 }
-                FormatButton("U", richState.currentSpanStyle.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.Underline) == true, "Underline") {
-                    richState.toggleSpanStyle(
-                        androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
-                    )
+                FormatButton(
+                    "U",
+                    richState.currentSpanStyle.textDecoration?.contains(TextDecoration.Underline) == true,
+                    "Underline"
+                ) {
+                    richState.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.Underline))
                 }
-                FormatButton("S̶", richState.currentSpanStyle.textDecoration?.contains(androidx.compose.ui.text.style.TextDecoration.LineThrough) == true, "Strikethrough") {
-                    richState.toggleSpanStyle(
-                        androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
-                    )
+                FormatButton(
+                    "S̶",
+                    richState.currentSpanStyle.textDecoration?.contains(TextDecoration.LineThrough) == true,
+                    "Strikethrough"
+                ) {
+                    richState.toggleSpanStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
                 }
 
-                // Divider
+                Spacer(Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
                         .height(22.dp)
                         .width(1.dp)
                         .background(DesignTokens.BorderColor)
-                        .padding(horizontal = 6.dp)
                 )
+                Spacer(Modifier.width(4.dp))
 
                 FormatButton("• List", richState.isUnorderedList, "Bullet List") {
                     richState.toggleUnorderedList()
@@ -381,7 +419,14 @@ private fun FormatToolbar(
                     richState.toggleOrderedList()
                 }
 
-                Box(Modifier.height(22.dp).width(1.dp).background(DesignTokens.BorderColor).padding(horizontal = 6.dp))
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .height(22.dp)
+                        .width(1.dp)
+                        .background(DesignTokens.BorderColor)
+                )
+                Spacer(Modifier.width(4.dp))
 
                 // Colour swatches
                 colours.forEach { nc ->
@@ -398,7 +443,7 @@ private fun FormatToolbar(
                             )
                             .clickable { onColorPick(nc.hex) }
                             .semantics {
-                                contentDescription = "Color " + nc.name
+                                contentDescription = "Color ${nc.label}"
                                 stateDescription = if (selected) "Selected" else "Unselected"
                             }
                     )
@@ -411,13 +456,18 @@ private fun FormatToolbar(
 // ── Format button ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun FormatButton(label: String, isActive: Boolean, contentDescription: String? = null, onClick: () -> Unit) {
+private fun FormatButton(
+    label: String,
+    isActive: Boolean,
+    contentDescription: String? = null,
+    onClick: () -> Unit
+) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .background(if (isActive) Color(0xFF1E3A5F) else Color.Transparent)
             .clickable(onClick = onClick)
-            .semantics { 
+            .semantics {
                 this.contentDescription = contentDescription ?: label
                 this.stateDescription = if (isActive) "Active" else "Inactive"
             }

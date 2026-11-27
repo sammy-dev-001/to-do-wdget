@@ -2,8 +2,6 @@ package com.sammydev.todowidget
 
 import android.app.Application
 import android.widget.Toast
-import androidx.glance.GlanceId
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sammydev.todowidget.data.NoteItem
@@ -30,48 +28,35 @@ data class TaskManagerUiState(
     val isLoading: Boolean = true,
     val activeTab: ManagerTab = ManagerTab.TASKS,
     val selectedDate: Date = Date(),
-    val doneExpanded: Boolean = false,
-    val glanceIds: List<GlanceId> = emptyList()
+    val doneExpanded: Boolean = false
 )
 
 class TaskManagerViewModel(application: Application) : AndroidViewModel(application) {
     private val todoRepo = TodoWidgetRepository(application)
     private val notesRepo = NotesRepository(application)
-    private val glanceManager = GlanceAppWidgetManager(application)
 
     private val _uiState = MutableStateFlow(TaskManagerUiState())
     val uiState: StateFlow<TaskManagerUiState> = _uiState.asStateFlow()
 
     init {
-        loadData()
+        observeTasks()
         observeNotes()
     }
 
-    private fun loadData() = viewModelScope.launch {
-        _uiState.update { it.copy(isLoading = true) }
-        val ids = glanceManager.getGlanceIds(TodoAppWidget::class.java)
-        val currentTasks = if (ids.isNotEmpty()) todoRepo.getTasksDirect(ids.first()) else emptyList()
-        _uiState.update { 
-            it.copy(
-                glanceIds = ids,
-                tasks = currentTasks,
-                isLoading = false
-            )
+    private fun observeTasks() = viewModelScope.launch {
+        todoRepo.observeTasks().collectLatest { tasksList ->
+            _uiState.update {
+                it.copy(
+                    tasks = tasksList,
+                    isLoading = false
+                )
+            }
         }
     }
 
     private fun observeNotes() = viewModelScope.launch {
         notesRepo.observeAll().collectLatest { notesList ->
             _uiState.update { it.copy(notes = notesList) }
-        }
-    }
-
-    fun reloadTasks() = viewModelScope.launch {
-        val ids = _uiState.value.glanceIds
-        if (ids.isNotEmpty()) {
-            val updatedTasks = todoRepo.getTasksDirect(ids.first())
-            _uiState.update { it.copy(tasks = updatedTasks) }
-            ids.forEach { TodoAppWidget().update(getApplication(), it) }
         }
     }
 
@@ -92,7 +77,6 @@ class TaskManagerViewModel(application: Application) : AndroidViewModel(applicat
         if (txt.isBlank()) return
 
         viewModelScope.launch {
-            var atCap = false
             val cal = Calendar.getInstance().apply {
                 time = _uiState.value.selectedDate
                 val now = Calendar.getInstance()
@@ -100,40 +84,37 @@ class TaskManagerViewModel(application: Application) : AndroidViewModel(applicat
                 set(Calendar.MINUTE, now.get(Calendar.MINUTE))
                 set(Calendar.SECOND, now.get(Calendar.SECOND))
             }
-            val taskTime = cal.timeInMillis
-            
-            _uiState.value.glanceIds.forEach { id ->
-                if (!todoRepo.addTask(id, txt, taskTime)) atCap = true
-            }
-            if (atCap) {
+            val added = todoRepo.addTask(txt, cal.timeInMillis)
+            if (!added) {
                 Toast.makeText(
                     getApplication(),
-                    "Widget full (max ${TodoConstraints.MAX_TASKS} tasks)",
+                    "Task limit reached (max ${TodoConstraints.MAX_TASKS} tasks)",
                     Toast.LENGTH_SHORT
                 ).show()
+            } else {
+                TodoAppWidget.updateAll(getApplication())
             }
-            reloadTasks()
         }
     }
 
     fun toggleTaskCompletion(taskId: String) {
         viewModelScope.launch {
-            _uiState.value.glanceIds.forEach { todoRepo.toggleTaskCompletion(it, taskId) }
-            reloadTasks()
+            todoRepo.toggleTaskCompletion(taskId)
+            TodoAppWidget.updateAll(getApplication())
         }
     }
 
     fun deleteTask(taskId: String) {
         viewModelScope.launch {
-            _uiState.value.glanceIds.forEach { todoRepo.deleteTask(it, taskId) }
-            reloadTasks()
+            todoRepo.deleteTask(taskId)
+            TodoAppWidget.updateAll(getApplication())
         }
     }
 
     fun clearCompleted() {
         viewModelScope.launch {
-            _uiState.value.glanceIds.forEach { todoRepo.clearCompleted(it) }
-            reloadTasks()
+            todoRepo.clearCompleted()
+            TodoAppWidget.updateAll(getApplication())
         }
     }
 
@@ -143,13 +124,11 @@ class TaskManagerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun saveTasksOrder() {
-        // Persist to widget state only on drag end
+        // Persist to repository only on drag end
         viewModelScope.launch {
             val currentTasks = _uiState.value.tasks
-            _uiState.value.glanceIds.forEach { id ->
-                todoRepo.reorderTasks(id, currentTasks.map { it.id })
-            }
-            _uiState.value.glanceIds.forEach { TodoAppWidget().update(getApplication(), it) }
+            todoRepo.reorderTasks(currentTasks.map { it.id })
+            TodoAppWidget.updateAll(getApplication())
         }
     }
 

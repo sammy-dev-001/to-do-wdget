@@ -3,13 +3,14 @@ package com.sammydev.todowidget.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.Preferences
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
@@ -17,6 +18,7 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
@@ -28,17 +30,15 @@ import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.padding
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.height
+import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -47,19 +47,19 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.sammydev.todowidget.R
+import com.sammydev.todowidget.TaskManagerActivity
 import com.sammydev.todowidget.data.TodoItem
 import com.sammydev.todowidget.data.TodoWidgetRepository
 
-// ── Colour palette — True Black theme with Vibrant Teal Accents ────────────────────────
-private val BgDark         = ColorProvider(Color(0xFF000000)) // Pure Black
-private val AccentTeal     = ColorProvider(Color(0xFF00F5D4)) // Vibrant Teal AccentTeal
+// ── Colour palette — Transparent widget with Vibrant Teal Accents ─────────────────────────
+private val AccentTeal      = ColorProvider(Color(0xFF00F5D4)) // Vibrant Teal
 private val AccentTealMuted = ColorProvider(Color(0x3300F5D4)) // Muted/semi-transparent Teal
-private val TextPrimary    = ColorProvider(Color(0xFFFFFFFF)) // Pure White
-private val TextSecondary  = ColorProvider(Color(0xFF94A3B8)) // Slate Gray
-private val TextDone       = ColorProvider(Color(0xFF64748B)) // Muted Gray for done tasks
-private val DividerColor   = ColorProvider(Color(0xFF1E293B)) // Dark border/divider
-private val TrackColor     = ColorProvider(Color(0xFF1E293B)) // Progress bar track background
-private val DeleteRed      = ColorProvider(Color(0xFFEF4444))
+private val TextPrimary     = ColorProvider(Color(0xFFFFFFFF)) // Pure White
+private val TextSecondary   = ColorProvider(Color(0xFF94A3B8)) // Slate Gray
+private val TextDone        = ColorProvider(Color(0xFF64748B)) // Muted Gray for done tasks
+private val DividerColor    = ColorProvider(Color(0xFF1E293B)) // Dark border/divider
+private val TrackColor      = ColorProvider(Color(0xFF1E293B)) // Progress bar track background
+private val DeleteRed       = ColorProvider(Color(0xFFEF4444))
 
 class TodoAppWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
@@ -67,14 +67,14 @@ class TodoAppWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val repository = TodoWidgetRepository(context)
+        val initialTasks = repository.getTasks()
 
         provideContent {
-            val prefs       = currentState<Preferences>()
-            val todoList    = repository.getTodoList(prefs)
+            val todoList by repository.observeTasks().collectAsState(initial = initialTasks)
             val doneCount   = todoList.count { it.isCompleted }
             val totalCount  = todoList.size
             val hasCompleted = doneCount > 0
-            
+
             // Scaling fonts based on widget size
             val size = LocalSize.current
             val titleSize = when {
@@ -133,7 +133,7 @@ class TodoAppWidget : GlanceAppWidget() {
                             items(todoList) { item ->
                                 Column(modifier = GlanceModifier.fillMaxWidth()) {
                                     TodoItemRow(
-                                        item = item, 
+                                        item = item,
                                         itemSize = itemSize
                                     )
                                     // Row separator
@@ -153,7 +153,7 @@ class TodoAppWidget : GlanceAppWidget() {
                 if (totalCount > 0) {
                     val progress = doneCount.toFloat() / totalCount
                     val pct = (progress * 100).toInt()
-                    
+
                     Column(
                         modifier = GlanceModifier
                             .fillMaxWidth()
@@ -168,9 +168,9 @@ class TodoAppWidget : GlanceAppWidget() {
                             color = AccentTeal,
                             backgroundColor = TrackColor
                         )
-                        
+
                         Spacer(modifier = GlanceModifier.height(4.dp))
-                        
+
                         Row(
                             modifier = GlanceModifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -195,6 +195,17 @@ class TodoAppWidget : GlanceAppWidget() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    companion object {
+        /** Refreshes all placed To-Do widget instances on the home screen. */
+        suspend fun updateAll(context: Context) {
+            val manager = GlanceAppWidgetManager(context)
+            val glanceIds = manager.getGlanceIds(TodoAppWidget::class.java)
+            for (id in glanceIds) {
+                TodoAppWidget().update(context, id)
             }
         }
     }
@@ -240,7 +251,7 @@ private fun Header(
                     provider = ImageProvider(R.drawable.ic_delete),
                     contentDescription = "Clear completed",
                     modifier = GlanceModifier.size(14.dp),
-                    colorFilter = androidx.glance.ColorFilter.tint(DeleteRed)
+                    colorFilter = ColorFilter.tint(DeleteRed)
                 )
             }
             Spacer(modifier = GlanceModifier.width(6.dp))
@@ -249,13 +260,13 @@ private fun Header(
         // Expand / open task manager button
         Box(
             modifier = GlanceModifier
-                .size(56.dp)
-                .cornerRadius(28.dp)
+                .size(44.dp)
+                .cornerRadius(22.dp)
                 .background(AccentTealMuted)
                 .clickable(
                     actionStartActivity(
-                        android.content.Intent(context, com.sammydev.todowidget.TaskManagerActivity::class.java)
-                            .apply { flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK }
+                        Intent(context, TaskManagerActivity::class.java)
+                            .apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
                     )
                 ),
             contentAlignment = Alignment.Center
@@ -263,8 +274,8 @@ private fun Header(
             Image(
                 provider = ImageProvider(R.drawable.ic_add),
                 contentDescription = "Open full task manager",
-                modifier = GlanceModifier.size(32.dp),
-                colorFilter = androidx.glance.ColorFilter.tint(AccentTeal)
+                modifier = GlanceModifier.size(24.dp),
+                colorFilter = ColorFilter.tint(AccentTeal)
             )
         }
     }
@@ -336,7 +347,7 @@ fun TodoItemRow(
                 ),
                 contentDescription = if (item.isCompleted) "Mark incomplete" else "Mark complete",
                 modifier = GlanceModifier.size(20.dp),
-                colorFilter = androidx.glance.ColorFilter.tint(
+                colorFilter = ColorFilter.tint(
                     if (item.isCompleted) TextDone else AccentTeal
                 )
             )
@@ -373,7 +384,7 @@ fun TodoItemRow(
                 provider = ImageProvider(R.drawable.ic_delete),
                 contentDescription = "Delete task",
                 modifier = GlanceModifier.size(14.dp),
-                colorFilter = androidx.glance.ColorFilter.tint(TextSecondary)
+                colorFilter = ColorFilter.tint(TextSecondary)
             )
         }
     }
@@ -392,8 +403,8 @@ class ToggleTaskAction : ActionCallback {
         parameters: ActionParameters
     ) {
         val taskId = parameters[actionTaskIdKey] ?: return
-        TodoWidgetRepository(context).toggleTaskCompletion(glanceId, taskId)
-        TodoAppWidget().update(context, glanceId)
+        TodoWidgetRepository(context).toggleTaskCompletion(taskId)
+        TodoAppWidget.updateAll(context)
     }
 }
 
@@ -404,8 +415,8 @@ class DeleteTaskAction : ActionCallback {
         parameters: ActionParameters
     ) {
         val taskId = parameters[actionTaskIdKey] ?: return
-        TodoWidgetRepository(context).deleteTask(glanceId, taskId)
-        TodoAppWidget().update(context, glanceId)
+        TodoWidgetRepository(context).deleteTask(taskId)
+        TodoAppWidget.updateAll(context)
     }
 }
 
@@ -415,8 +426,8 @@ class ClearCompletedAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        TodoWidgetRepository(context).clearCompleted(glanceId)
-        TodoAppWidget().update(context, glanceId)
+        TodoWidgetRepository(context).clearCompleted()
+        TodoAppWidget.updateAll(context)
     }
 }
 

@@ -1,23 +1,22 @@
-# To-Do Widget
+# WidgIt (To-Do & Sticky Note Widgets)
 
-A simple, elegant Android To-Do Widget application that reduces friction in managing tasks. This app allows users to manage tasks directly from their home screen and within the app itself. 
+A lightweight Android app and home-screen widget suite built with Jetpack Compose, Jetpack Glance, DataStore, and Room.
 
 ## Features
-* **Add Tasks**: Easily add new tasks to your to-do list.
-* **Manage Tasks**: View, check off, or manage existing tasks.
-* **Home Screen Widget**: Keep track of your tasks directly from your home screen for quick access.
+* **Today Tasks Widget & Manager**: Add, reorder (drag & drop), complete, swipe-to-delete, filter by date, and track progress directly from the home screen or full-screen overlay.
+* **Sticky Notes & Rich Editor**: Write formatted notes (bold, italic, underline, strikethrough, bullet/numbered lists, colour tags) and pin any note to the home-screen sticky note widget.
 
 ## Tech Stack
-* Android SDK
-* Kotlin
-* Jetpack Compose / XML (depending on UI implementation)
+* Kotlin & Jetpack Compose (Material 3)
+* Jetpack Glance (`AppWidget`)
+* Preferences DataStore & Room (with KSP)
+* `richeditor-compose` & `reorderable`
 
-## Getting Started
+## Building
 
-To get started with the project, simply clone the repository and open it in Android Studio.
+### Cloud Build (GitHub Actions)
+Pushing to `master`/`main` (or manually triggering **Actions → Android CI → Run workflow**) runs unit tests and builds a debug APK (`widgit-debug-apk`) downloadable from the GitHub Actions run artifacts.
 
-```bash
-git clone <your-repository-url>
-```
-
-Open the project in Android Studio, sync Gradle, and run the app on an emulator or physical device.
+### Local Build
+1. Open in Android Studio or ensure Android SDK & JDK 17 are installed.
+2. Run `./gradlew testDebugUnitTest assembleDebug`.

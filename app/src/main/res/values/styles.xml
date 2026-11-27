@@ -1,6 +1,6 @@
 <resources>
     <!--
-        Custom translucent theme for AddTaskActivity.
+        Custom translucent theme for TaskManagerActivity.
         Replaces the deprecated @android:style/Theme.Translucent.NoTitleBar.
         windowBackground = transparent so the home screen shows through;
         windowIsTranslucent = true keeps the activity stack rendered behind it.

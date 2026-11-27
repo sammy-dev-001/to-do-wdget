@@ -10,10 +10,6 @@ import androidx.room.RoomDatabase
  *
  * Version history:
  *   1 — initial schema (NoteItem table)
- *
- * Migrations are defined here as [MIGRATIONS] once breaking schema changes are needed.
- * For now, [fallbackToDestructiveMigration] is safe because notes are personal/local data
- * and the schema won't change during active development without explicit planning.
  */
 @Database(
     entities = [NoteItem::class],
